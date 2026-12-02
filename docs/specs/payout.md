@@ -1,0 +1,39 @@
+# Payout on sale (PAY)
+What happens when a building with goods in it is sold: the owner farm is paid what the contents are worth
+(see PRICE-030), the server log lists what was sold, and the selling player gets a notification.
+
+## When it pays
+- **PAY-001** Selling a building pays for its contents just before the game's own `Placeable.onSell` runs, while
+  its storages are still full; the game's own `onSell` still runs afterwards.
+- **PAY-002** Only the server (or the host of a game) pays; on a client, and without a mission, nothing happens.
+- **PAY-003** Nothing is paid for a building without an owner farm: no `getOwnerFarmId` function, a farm id of nil,
+  the spectator farm (`FarmManager.SPECTATOR_FARM_ID`) or `FarmlandManager.NO_OWNER_FARM_ID`.
+- **PAY-004** When the contents are worth less than 1 in total, nothing is paid, logged or shown.
+- **PAY-005** A building is paid at most once: when the same placeable's `onSell` runs again after a payout, it pays
+  nothing more. A building that was worth less than 1 is not marked, so it pays if it is sold again later with
+  goods in it.
+
+## Money
+- **PAY-010** The payout goes to the owner farm through the mission's `addMoney`, as the money type
+  `MoneyType.HARVEST_INCOME` (`MoneyType.OTHER` when the game has no such type), added to the farm's finances and
+  shown as a money change.
+
+## Server log
+- **PAY-020** The log gets `RecoupMoney: sold contents of '<name>' (farm <id>) for <money>`, with `?` as the name of
+  a building without a `getName`, or whose name is nil, then one line per fill type, indented by two spaces, in the
+  order of PRICE-031.
+- **PAY-021** A line is the title left-aligned in 24 characters, a space, the amount in liters right-aligned in 12
+  characters, ` l  x `, the price per 1000 liters, `/1000 l`, ` (base price)` when no selling point buys the fill
+  type, ` = ` and the value. Money is formatted by the game's `formatMoney` without decimals.
+- **PAY-022** Amounts in liters are rounded to whole liters and get a comma every three digits; a minus sign stays
+  in front. A number Lua prints in exponent form (from 1e14 up) is shown the way Lua prints it.
+
+## Notification
+- **PAY-030** When the farm of the machine that pays is the owner farm (the host selling a building of their own
+  farm), an in-game notification of the OK type says `Contents of <name> sold for <money>: <items>`.
+- **PAY-031** The items are the first three lines, highest value first, each `<title> <amount> l` with the amount
+  as in PAY-022, separated by `, `; when there are more than three, `<n> more` (the number of the others) ends the
+  list.
+- **PAY-032** No notification when the machine's own farm is not the owner farm (a dedicated server) or the
+  mission has no `addIngameNotification`; the money is paid all the same.
+- **PAY-033** In multiplayer, the players of the owner farm on their own machines also get the notification. [todo]
