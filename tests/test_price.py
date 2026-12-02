@@ -134,7 +134,11 @@ def negative_and_unknown_pay_nothing():
     check(p == 0, f"PRICE-021 a negative economy price pays 0: {p}")
     game.run("g_currentMission.economyManager.prices[50] = 9")
     p, _ = price(game, "50")
-    check(p == 0, f"PRICE-021 a fill type the fill type manager doesn't know pays 0: {p}")
+    check(p == 0, f"PRICE-021 a fill type the fill type manager doesn't know has a base price of 0: {p}")
+    game.run("newStation({[50] = 0.75})")
+    p, at_market = price(game, "50")
+    check(near(p, 0.75) and at_market is True,
+          f"PRICE-021 a selling point that buys an unknown fill type still pays its price: {p}, {at_market}")
 
 
 @test

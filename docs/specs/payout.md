@@ -12,6 +12,8 @@ What happens when a building with goods in it is sold: the owner farm is paid wh
 - **PAY-005** A building is paid at most once: when the same placeable's `onSell` runs again after a payout, it pays
   nothing more. A building that was worth less than 1 is not marked, so it pays if it is sold again later with
   goods in it.
+- **PAY-006** Called with no placeable, or with something that is not a table, the payout does nothing and raises
+  no error.
 
 ## Money
 - **PAY-010** The payout goes to the owner farm through the mission's `addMoney`, as the money type
@@ -24,9 +26,11 @@ What happens when a building with goods in it is sold: the owner farm is paid wh
   order of PRICE-031.
 - **PAY-021** A line is the title left-aligned in 24 characters, a space, the amount in liters right-aligned in 12
   characters, ` l  x `, the price per 1000 liters, `/1000 l`, ` (base price)` when no selling point buys the fill
-  type, ` = ` and the value. Money is formatted by the game's `formatMoney` without decimals.
+  type, ` = ` and the value. Money is formatted as in PAY-023.
 - **PAY-022** Amounts in liters are rounded to whole liters and get a comma every three digits; a minus sign stays
   in front. A number Lua prints in exponent form (from 1e14 up) is shown the way Lua prints it.
+- **PAY-023** Every amount of money the mod shows (the log, the notification and `rmList`) is formatted by the
+  game's `formatMoney` without decimals and with the currency symbol in front (`formatMoney(value, 0, true, true)`).
 
 ## Notification
 - **PAY-030** When the farm of the machine that pays is the owner farm (the host selling a building of their own

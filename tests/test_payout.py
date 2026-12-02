@@ -102,6 +102,17 @@ def a_building_pays_at_most_once():
 
 
 @test
+def no_placeable_no_payout():
+    game = silo_game()
+    for arg in ("nil", "'P'", "42", "true"):
+        game.run(f"RecoupMoney.payOut({arg})")  # a Lua error here fails the test
+        check(game.ev("moneyCount()") == 0 and game.logs() == [] and game.ev("notificationCount()") == 0,
+              f"PAY-006 payOut({arg}) does nothing")
+    game.run("RecoupMoney.onPlaceableSell(nil)")
+    check(game.ev("moneyCount()") == 0, "PAY-006 the onSell hook without a placeable does nothing")
+
+
+@test
 def money_goes_to_the_farm_as_harvest_income():
     game = silo_game()
     game.sell("P")
@@ -154,6 +165,21 @@ def amounts_are_whole_liters_with_commas():
     for value, expected in cases.items():
         got = game.ev(f"RecoupMoney.formatNumber({value})")
         check(got == expected, f"PAY-022 {value} is shown as {expected}: {got}")
+
+
+@test
+def money_is_formatted_without_decimals_with_the_currency_in_front():
+    game = silo_game()
+    game.run("P.spec_silo.storages[2] = newStorage({[FT.CHAFF] = 2500})")
+    game.ev("runConsole('rmList', '1')")
+    game.sell("P")
+    calls = [dict(c.items()) for c in game.ev("moneyCalls").values()]
+    # rmList: building, 2 x (price, value), answer; sale: header, 2 x (price, value) in the lines, notification
+    check(len(calls) == 12, f"PAY-023 every amount of money goes through formatMoney: {len(calls)} calls")
+    bad = [c for c in calls if (c.get("precision"), c.get("addCurrency"), c.get("prefix")) != (0, True, True)]
+    check(bad == [], f"PAY-023 formatMoney(value, 0, true, true) every time: {bad}")
+    check(game.ev("lastNotification().text") == "Contents of Big silo sold for $800: Wheat 1,000 l, Chaff 2,500 l",
+          f"PAY-023 the notification shows $800: {game.ev('lastNotification().text')}")
 
 
 @test

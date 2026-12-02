@@ -9,7 +9,8 @@ without selling anything.
   it lists the buildings of the player's own farm.
 - **CMD-003** It prints `RecoupMoney - farm <id>`, then for each building of that farm holding goods (at least one
   fill type counted by CONT-010) `<name>: <money>` and one line per fill type as in PAY-021, with the values a sale
-  would pay now (PRICE-030). Buildings of other farms and empty buildings are left out.
+  would pay now (PRICE-030). A building whose name is nil shows as `?`. Buildings of other farms and empty
+  buildings are left out.
 - **CMD-004** It answers `<n> placeable(s) holding goods worth <money> in total`, the sum of the listed totals.
   Buildings whose goods are worth less than 1 are listed and counted too.
 - **CMD-005** Without a placeable system it answers `No placeables`.

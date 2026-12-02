@@ -6,8 +6,9 @@ heaps and bunker silos keep their goods, so mod buildings with the same layout a
 ## Storages
 - **CONT-001** The goods of a building are read from each of its specializations, that is every field of the
   placeable whose name starts with `spec_` and whose value is a table: the specialization's `storage`, every entry
-  of its `storages` list, the `storage` of its `productionPoint` and its `manureHeap`. Storages kept anywhere else
-  on the placeable are not counted.
+  of its `storages` list, the `storage` of its `productionPoint` and its `manureHeap`. Fields whose key is not
+  text are skipped. Storages kept anywhere else on the placeable are not counted (the trough feed of CONT-020 and
+  the bunker silo of CONT-030 are read on their own).
 - **CONT-002** A storage's amounts are what its `getFillLevels()` returns when that is a table, otherwise its
   `fillLevels` table. A storage with neither, and a `storage` or list entry that is not a table, adds nothing.
 - **CONT-003** A storage that several specializations point at (a husbandry's milk, straw and manure) is counted

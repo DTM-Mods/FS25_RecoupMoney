@@ -17,10 +17,15 @@ def storages_of_every_specialization_count():
         P.mySpecStore = {storage = newStorage({[FT.STRAW] = 800})}
         P.spec_text = "spec_ but no table"
         P.spec_nothing = {}
+        -- fields whose key is not text are skipped (and don't stop the others from being read)
+        P[1] = {storage = newStorage({[FT.SILAGE] = 900})}
+        P[true] = {storage = newStorage({[FT.SILAGE] = 900})}
+        P[{}] = {storage = newStorage({[FT.SILAGE] = 900})}
     """)
     c = game.contents("P")
     check(c == {"WHEAT": 100, "BARLEY": 200, "CORN": 300, "FLOUR": 400, "MANURE": 500, "CANOLA": 600},
-          f"CONT-001 storage, storages, productionPoint.storage and manureHeap of every spec_ table count, nothing else: {c}")
+          f"CONT-001 storage, storages, productionPoint.storage and manureHeap of every spec_ table count, nothing else "
+          f"(keys that are not text are skipped): {c}")
 
 
 @test

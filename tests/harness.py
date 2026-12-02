@@ -56,7 +56,7 @@ end
 
 g_currentModName = "FS25_RecoupMoney"
 
--- GIANTS' Utils: prepended runs the new function first, then the old one; appended the other way round
+-- GIANTS' Utils: prepended runs the new function first, then the old one; appended the other way around
 Utils = {
     prependedFunction = function(old, new)
         if old ~= nil then return function(...) new(...) return old(...) end end
@@ -117,10 +117,15 @@ end
 g_fillTypeManager = {}
 function g_fillTypeManager:getFillTypeByIndex(i) return FILL_TYPES[i] end
 
--- texts (filled from modDesc.xml) and money: "$", a comma every three digits, `precision` decimals
+-- texts (filled from modDesc.xml) and money: a comma every three digits, `precision` decimals, the currency "$"
+-- in front only when asked for with addCurrency and prefixCurrencySymbol both true ("1,000 $" when not prefixed,
+-- no symbol when addCurrency is false). Every call is recorded in moneyCalls.
 g_i18n = {texts = {}}
+moneyCalls = {}
 function g_i18n:getText(key) return self.texts[key] or ("Missing '" .. tostring(key) .. "'") end
-function g_i18n:formatMoney(v, precision, withCurrency, prefix)
+function g_i18n:formatMoney(v, precision, addCurrency, prefixCurrencySymbol)
+    moneyCalls[#moneyCalls + 1] = {value = v, precision = precision, addCurrency = addCurrency,
+        prefix = prefixCurrencySymbol}
     precision = precision or 2
     local s = string.format("%." .. precision .. "f", v)
     local whole, decimals = string.match(s, "^(-?%d+)(.*)$")
@@ -129,7 +134,9 @@ function g_i18n:formatMoney(v, precision, withCurrency, prefix)
         whole, k = string.gsub(whole, "^(-?%d+)(%d%d%d)", "%1,%2")
         if k == 0 then break end
     end
-    return "$" .. whole .. decimals
+    if addCurrency == false then return whole .. decimals end
+    if prefixCurrencySymbol == true then return "$" .. whole .. decimals end
+    return whole .. decimals .. " $"
 end
 
 -- the mission

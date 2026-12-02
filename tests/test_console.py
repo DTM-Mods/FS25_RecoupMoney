@@ -70,6 +70,14 @@ def rmlist_prints_each_building_with_goods():
 
 
 @test
+def rmlist_shows_a_nameless_building_as_question_mark():
+    game = farms_game()
+    game.run("function A:getName() return nil end")
+    game.ev("runConsole('rmList', '1')")
+    check(game.logs()[1] == "?: $800", f"CMD-003 a building whose name is nil shows as '?': {game.logs()[:2]}")
+
+
+@test
 def rmlist_answers_the_count_and_total():
     game = farms_game()
     answer = game.ev("runConsole('rmList', '1')")

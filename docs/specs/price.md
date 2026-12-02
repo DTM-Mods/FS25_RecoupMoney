@@ -21,7 +21,8 @@ that no selling point buys are paid at their base price.
 - **PRICE-020** A fill type that no selling point buys at a price above 0 (chaff, manure, ...) is paid at its base
   price: what the economy manager's `getPricePerLiter` returns, or the fill type's own `pricePerLiter` when the
   economy manager has no such function or it returns no number, or 0 when the fill type has no price.
-- **PRICE-021** A negative base price pays 0. A fill type the fill type manager doesn't know pays 0.
+- **PRICE-021** A negative base price pays 0. A fill type the fill type manager doesn't know has a base price of 0,
+  whatever the economy manager says; a selling point that buys it still pays its price (PRICE-010).
 - **PRICE-022** `PAY_UNSOLD_AT_BASE_PRICE` is true as shipped; set to false, goods that no selling point buys pay
   nothing.
 
