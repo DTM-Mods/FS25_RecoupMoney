@@ -1,5 +1,5 @@
 """Payout on sale (docs/specs/payout.md, PAY): when selling pays, the money, the log and the notification."""
-from harness import check, english_texts, new_game, test
+from harness import check, english_texts, new_client, new_game, send_broadcast, test
 
 SILO = """
     newStation({[FT.WHEAT] = 0.5})
@@ -233,3 +233,100 @@ def no_notification_for_another_farm():
     game.run("g_currentMission.addIngameNotification = nil")
     game.sell("P")
     check(game.ev("moneyCount()") == 1, "PAY-032 without addIngameNotification the money is paid all the same")
+
+
+FIVE = """
+    newStation({[FT.WHEAT] = 1, [FT.BARLEY] = 1, [FT.CORN] = 1, [FT.MILK] = 1, [FT.FLOUR] = 1})
+    P = newPlaceable(1, "Shed")
+    P.spec_silo = {storage = newStorage({[FT.WHEAT] = 5000, [FT.BARLEY] = 4000, [FT.CORN] = 3000.4,
+        [FT.MILK] = 2000, [FT.FLOUR] = 1000})}
+"""
+
+
+@test
+def the_owner_farms_players_get_the_notification_from_a_dedicated_server():
+    server = silo_game()
+    server.run("g_currentMission.farmId = 0")  # a dedicated server: no farm of its own
+    server.sell("P")
+    check(server.ev("notificationCount()") == 0, "PAY-032 the dedicated server itself shows nothing")
+    check(server.ev("#broadcasts") == 1, "PAY-033 the server broadcasts the payout's notification as an event")
+    check(server.ev("broadcasts[1].sendLocal") is not True, "PAY-033 the event does not run on the server itself")
+    player = new_client(1)
+    send_broadcast(server, player)
+    n = player.ev("lastNotification()")
+    check(player.ev("notificationCount()") == 1 and n.type == "OK"
+          and n.text == "Contents of Big silo sold for $500: Wheat 1,000 l",
+          f"PAY-033 a player of the owner farm gets the PAY-030 notification: {n and n.text}")
+    other = new_client(2)
+    send_broadcast(server, other)
+    check(other.ev("notificationCount()") == 0, "PAY-033 a player of another farm sees nothing")
+
+
+@test
+def a_player_gets_the_notification_in_their_own_language():
+    server = silo_game()
+    server.run("g_currentMission.farmId = 0")
+    server.sell("P")
+    player = new_client(1, setup="""
+        g_i18n.texts = {recoupMoney_notification = "Inhalt von %s verkauft für %s: %s", recoupMoney_more = "%d weitere"}
+        FILL_TYPES[FT.WHEAT].title = "Weizen"
+    """)
+    send_broadcast(server, player)
+    text = player.ev("lastNotification().text")
+    check(text == "Inhalt von Big silo verkauft für $500: Weizen 1,000 l",
+          f"PAY-033 the player's own texts and fill type titles: {text}")
+
+
+@test
+def the_notification_event_lists_three_items_then_the_rest():
+    server = new_game()
+    server.run("g_currentMission.farmId = 0")
+    server.run(FIVE)
+    server.sell("P")
+    player = new_client(1)
+    entries = send_broadcast(server, player)
+    text = player.ev("lastNotification().text")
+    check(text == "Contents of Shed sold for $15,000: Wheat 5,000 l, Barley 4,000 l, Corn 3,000 l, 2 more",
+          f"PAY-033 PAY-031 three items by value, then '2 more', on the player's game: {text}")
+    ft = server.g.FT
+    check(entries == [("UInt8", 1), ("String", "Shed"), ("Int32", 15000), ("UInt8", 3),
+                      ("UInt16", ft.WHEAT), ("Int32", 5000), ("UInt16", ft.BARLEY), ("Int32", 4000),
+                      ("UInt16", ft.CORN), ("Int32", 3000), ("Int32", 2)],
+          f"PAY-034 farm, name, total, item count, per item fill type and whole liters, then the others: {entries}")
+
+
+@test
+def the_notification_event_clamps_to_int32():
+    server = new_game()
+    server.run("""
+        g_currentMission.farmId = 0
+        newStation({[FT.WHEAT] = 1})
+        P = newPlaceable(1, "Huge silo")
+        P.spec_silo = {storage = newStorage({[FT.WHEAT] = 3e9})}
+    """)
+    server.sell("P")
+    player = new_client(1)
+    entries = send_broadcast(server, player)
+    check(entries[2] == ("Int32", 2147483647) and entries[5] == ("Int32", 2147483647),
+          f"PAY-034 money and liters beyond Int32 are sent as its largest value: {entries}")
+    check(player.ev("notificationCount()") == 1, "PAY-034 and the player still gets the notification")
+
+
+@test
+def an_event_from_a_player_shows_nothing():
+    host = silo_game()
+    host.run("g_currentMission.farmId = 0")
+    host.sell("P")
+    server = new_game()  # a server whose own farm is the owner farm, receiving the event from a player's game
+    send_broadcast(host, server, connection="CLIENT_CONNECTION")
+    check(server.ev("notificationCount()") == 0, "PAY-035 an event from a player's game shows nothing")
+    send_broadcast(host, server, connection="SERVER_CONNECTION")
+    check(server.ev("notificationCount()") == 1, "PAY-035 the same event from the server is shown")
+
+
+@test
+def a_host_gets_one_notification_and_its_players_theirs():
+    host = silo_game()
+    host.sell("P")
+    check(host.ev("notificationCount()") == 1 and host.ev("#broadcasts") == 1,
+          "PAY-030 PAY-033 the host of the owner farm sees it once, and the event goes to the other players")

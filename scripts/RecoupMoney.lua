@@ -246,19 +246,112 @@ function RecoupMoney.payOut(placeable)
         print("  " .. RecoupMoney.formatLine(line))
     end
 
-    if g_currentMission:getFarmId() == farmId and g_currentMission.addIngameNotification ~= nil then
-        local items = {}
-        for i, line in ipairs(lines) do
-            if i > RecoupMoney.NOTIFICATION_MAX_ITEMS then
-                table.insert(items, string.format(g_i18n:getText("recoupMoney_more"), #lines - RecoupMoney.NOTIFICATION_MAX_ITEMS))
-                break
-            end
-            table.insert(items, string.format("%s %s l", line.title, RecoupMoney.formatNumber(line.fillLevel)))
-        end
-        local text = string.format(g_i18n:getText("recoupMoney_notification"), name, g_i18n:formatMoney(total, 0, true, true),
-            table.concat(items, ", "))
-        g_currentMission:addIngameNotification(FSBaseMission.INGAME_NOTIFICATION_OK, text)
+    -- the notification: here for the host's own farm, and on every player's game of the owner farm (multiplayer)
+    local data = RecoupMoney.getNotificationData(farmId, name, total, lines)
+    RecoupMoney.showNotification(data)
+    if g_server ~= nil and g_server.broadcastEvent ~= nil then
+        g_server:broadcastEvent(RecoupMoneyNotificationEvent.new(data))
     end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Notification
+-- ---------------------------------------------------------------------------------------------
+
+-- What the sale notification says, as data, so every game can show it in its own language:
+-- {farmId, name, total, items = {{fillTypeIndex, fillLevel}, ...} (the first lines), more = number of the others}
+function RecoupMoney.getNotificationData(farmId, name, total, lines)
+    local data = {farmId = farmId, name = tostring(name), total = total, items = {}, more = 0}
+    for i, line in ipairs(lines) do
+        if i > RecoupMoney.NOTIFICATION_MAX_ITEMS then
+            data.more = #lines - RecoupMoney.NOTIFICATION_MAX_ITEMS
+            break
+        end
+        table.insert(data.items, {fillTypeIndex = line.fillTypeIndex, fillLevel = line.fillLevel})
+    end
+    return data
+end
+
+function RecoupMoney.getNotificationText(data)
+    local items = {}
+    for _, item in ipairs(data.items) do
+        table.insert(items, string.format("%s %s l", RecoupMoney.getFillTypeTitle(item.fillTypeIndex),
+            RecoupMoney.formatNumber(item.fillLevel)))
+    end
+    if data.more > 0 then
+        table.insert(items, string.format(g_i18n:getText("recoupMoney_more"), data.more))
+    end
+    return string.format(g_i18n:getText("recoupMoney_notification"), data.name,
+        g_i18n:formatMoney(data.total, 0, true, true), table.concat(items, ", "))
+end
+
+-- Shows the notification on this game when its player belongs to the owner farm
+function RecoupMoney.showNotification(data)
+    if g_currentMission == nil or g_currentMission:getFarmId() ~= data.farmId
+        or g_currentMission.addIngameNotification == nil then
+        return
+    end
+    g_currentMission:addIngameNotification(FSBaseMission.INGAME_NOTIFICATION_OK, RecoupMoney.getNotificationText(data))
+end
+
+-- Server -> every client: "the contents of this building were sold"; a client of the owner farm shows it
+RecoupMoneyNotificationEvent = {}
+local RecoupMoneyNotificationEvent_mt = Class(RecoupMoneyNotificationEvent, Event)
+
+InitEventClass(RecoupMoneyNotificationEvent, "RecoupMoneyNotificationEvent")
+
+local INT32_MAX = 2147483647
+
+-- whole number in the Int32 range
+local function toInt32(value)
+    return math.max(-INT32_MAX, math.min(math.floor((value or 0) + 0.5), INT32_MAX))
+end
+
+function RecoupMoneyNotificationEvent.emptyNew()
+    return Event.new(RecoupMoneyNotificationEvent_mt)
+end
+
+function RecoupMoneyNotificationEvent.new(data)
+    local self = RecoupMoneyNotificationEvent.emptyNew()
+    self.data = data
+    return self
+end
+
+function RecoupMoneyNotificationEvent:writeStream(streamId, connection)
+    local data = self.data
+    streamWriteUInt8(streamId, math.max(0, math.min(data.farmId, 255)))
+    streamWriteString(streamId, data.name)
+    streamWriteInt32(streamId, toInt32(data.total))
+    streamWriteUInt8(streamId, #data.items)
+    for _, item in ipairs(data.items) do
+        streamWriteUInt16(streamId, math.max(0, math.min(item.fillTypeIndex, 65535)))
+        streamWriteInt32(streamId, toInt32(item.fillLevel))
+    end
+    streamWriteInt32(streamId, toInt32(data.more))
+end
+
+function RecoupMoneyNotificationEvent:readStream(streamId, connection)
+    local data = {items = {}}
+    data.farmId = streamReadUInt8(streamId)
+    data.name = streamReadString(streamId)
+    data.total = streamReadInt32(streamId)
+    local count = streamReadUInt8(streamId)
+    for i = 1, count do
+        local fillTypeIndex = streamReadUInt16(streamId)
+        local fillLevel = streamReadInt32(streamId)
+        data.items[i] = {fillTypeIndex = fillTypeIndex, fillLevel = fillLevel}
+    end
+    data.more = streamReadInt32(streamId)
+    self.data = data
+    self:run(connection)
+end
+
+function RecoupMoneyNotificationEvent:run(connection)
+    -- only the server sends it; one a client sent is ignored
+    if connection ~= nil and not connection:getIsServer() then
+        return
+    end
+    RecoupMoney.showNotification(self.data)
 end
 
 function RecoupMoney.onPlaceableSell(placeable)

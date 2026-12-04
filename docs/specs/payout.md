@@ -1,6 +1,6 @@
 # Payout on sale (PAY)
 What happens when a building with goods in it is sold: the owner farm is paid what the contents are worth
-(see PRICE-030), the server log lists what was sold, and the selling player gets a notification.
+(see PRICE-030), the server log lists what was sold, and the owner farm's players get a notification.
 
 ## When it pays
 - **PAY-001** Selling a building pays for its contents just before the game's own `Placeable.onSell` runs, while
@@ -38,6 +38,14 @@ What happens when a building with goods in it is sold: the owner farm is paid wh
 - **PAY-031** The items are the first three lines, highest value first, each `<title> <amount> l` with the amount
   as in PAY-022, separated by `, `; when there are more than three, `<n> more` (the number of the others) ends the
   list.
-- **PAY-032** No notification when the machine's own farm is not the owner farm (a dedicated server) or the
-  mission has no `addIngameNotification`; the money is paid all the same.
-- **PAY-033** In multiplayer, the players of the owner farm on their own machines also get the notification. [todo]
+- **PAY-032** No notification on the machine that pays when its own farm is not the owner farm (a dedicated server)
+  or the mission has no `addIngameNotification`; the money is paid all the same.
+- **PAY-033** In multiplayer, the players of the owner farm on their own games also get the notification (built in
+  1.0.0.3): after every payout the server broadcasts it to all players' games as an event
+  (`RecoupMoneyNotificationEvent`, not run on the server itself). A game whose player's farm is the owner farm shows
+  it as in PAY-030 and PAY-031, with its own texts and fill type titles; the players of other farms see nothing.
+- **PAY-034** The event carries the owner farm (UInt8), the building's name (string), the total (Int32), the number
+  of items (UInt8), then per item the fill type index (UInt16) and the liters rounded to whole liters (Int32), and
+  last the number of the other fill types (Int32), in this order. Money and liters beyond the Int32 range are sent
+  as its largest value.
+- **PAY-035** A notification event that reaches the server from a player's game shows nothing.

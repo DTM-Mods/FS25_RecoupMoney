@@ -1,5 +1,9 @@
 # Patch notes
 
+## 1.0.0.3
+
+- Fixed: on a dedicated server (and for players who are not the host), the players of the farm that sold the building now get the notification listing what was sold, in their own language. Before, only the host saw it.
+
 ## 1.0.0.2
 
 - Description in GIANTS' ModHub layout (category, price, upkeep or hotkeys at the top).

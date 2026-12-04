@@ -139,6 +139,51 @@ function g_i18n:formatMoney(v, precision, addCurrency, prefixCurrencySymbol)
     return whole .. decimals .. " $"
 end
 
+-- GIANTS' classes and events, as far as the script uses them
+function Class(members, baseClass)
+    if baseClass ~= nil then setmetatable(members, {__index = baseClass}) end
+    return {__index = members}
+end
+Event = {}
+function Event.new(mt) return setmetatable({}, mt) end
+eventClasses = {}
+function InitEventClass(class, name) eventClasses[name] = class end
+
+-- network streams: every write is recorded as {kind, value} in streams[id], and must be a whole number in the
+-- kind's range; reads take the entries back in order and fail on another kind
+streams, streamReads = {}, {}
+local RANGES = {UInt8 = {0, 255}, UInt16 = {0, 65535}, Int32 = {-2147483648, 2147483647}}
+for _, kind in ipairs({"UInt8", "UInt16", "Int32", "String"}) do
+    _G["streamWrite" .. kind] = function(id, v)
+        local r = RANGES[kind]
+        if r ~= nil and (type(v) ~= "number" or v ~= math.floor(v) or v < r[1] or v > r[2]) then
+            error("streamWrite" .. kind .. ": " .. tostring(v) .. " does not fit")
+        end
+        if r == nil and type(v) ~= "string" then error("streamWriteString: " .. type(v)) end
+        streams[id] = streams[id] or {}
+        table.insert(streams[id], {kind = kind, value = v})
+    end
+    _G["streamRead" .. kind] = function(id)
+        local n = (streamReads[id] or 0) + 1
+        streamReads[id] = n
+        local e = (streams[id] or {})[n]
+        if e == nil or e.kind ~= kind then
+            error("streamRead" .. kind .. ": the stream has " .. tostring(e ~= nil and e.kind or "nothing"))
+        end
+        return e.value
+    end
+end
+-- the connection to the server as a client sees it, and to a client as the server sees it
+SERVER_CONNECTION = {getIsServer = function() return true end}
+CLIENT_CONNECTION = {getIsServer = function() return false end}
+
+-- the server's network: broadcast events are recorded
+broadcasts = {}
+g_server = {}
+function g_server:broadcastEvent(event, sendLocal)
+    broadcasts[#broadcasts + 1] = {event = event, sendLocal = sendLocal}
+end
+
 -- the mission
 g_currentMission = {
     isServer = true,
@@ -242,6 +287,27 @@ class Game:
     def sell(self, placeable):
         """The game sells the placeable: its (hooked) onSell runs."""
         self.run(f"Placeable.onSell({placeable})")
+
+
+def new_client(farm_id, setup=None):
+    """A player's game in multiplayer (not the server), its player on farm `farm_id`."""
+    client = new_game(setup=setup)
+    client.run(f"g_currentMission.isServer = false; g_currentMission.farmId = {farm_id}; g_server = nil")
+    return client
+
+
+def send_broadcast(server, client, n=1, connection="SERVER_CONNECTION"):
+    """The server's n-th broadcast event goes over the network: written into a stream on the server, read back on
+    the client from `connection`. Returns the stream as a list of (kind, value)."""
+    server.run(f"streams[{n}] = nil; broadcasts[{n}].event:writeStream({n}, nil)")
+    entries = [(e.kind, e.value) for e in server.ev(f"streams[{n}] or {{}}").values()]
+    client.run(f"streams[{n}] = {{}}; streamReads[{n}] = 0")
+    stream = client.ev(f"streams[{n}]")
+    for i, (kind, value) in enumerate(entries, 1):
+        stream[i] = client.lua.table_from({"kind": kind, "value": value})
+    client.run(f"local e = RecoupMoneyNotificationEvent.emptyNew(); e:readStream({n}, {connection})")
+    check(client.ev(f"streamReads[{n}]") == len(entries), "the client reads the whole stream")
+    return entries
 
 
 def load_script(lua, rel):
