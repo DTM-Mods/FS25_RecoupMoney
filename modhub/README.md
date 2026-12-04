@@ -11,7 +11,7 @@ What to enter in the GIANTS ModHub upload form for this mod. Each text box below
 | Title English | Recoup Money |
 | Title German | Geld zurückholen |
 | Title French | Récupérer l'argent |
-| Version | `0` `1` `0` `2` |
+| Version | `1` `0` `0` `3` |
 | Author | DTM Mods, Fennell |
 | Manufacturer | Lizard |
 | Category 1 | Gameplay |
@@ -68,4 +68,4 @@ Fonctionne avec les silos, extensions de silo, productions, stockages et nourrit
 
 ## Before uploading
 
-- Missing translations in the mod itself: the modDesc title and description and the payout notification texts are English only. The German/French texts here do not add them to the mod; add `<de>`/`<fr>` to modDesc.xml and its l10n texts if German/French players should see them in game.
+- Languages in the mod itself (modDesc.xml): title `en`; description `en` `de`; in-game texts `en`. The German/French titles and the French description in this sheet don't add anything to the mod; add `<de>`/`<fr>` to modDesc.xml (title, description, l10n texts) if German/French players should see them in game.

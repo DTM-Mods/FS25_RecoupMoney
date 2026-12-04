@@ -48,17 +48,25 @@ Put `FS25_RecoupMoney.zip` in `Documents/My Games/FarmingSimulator2025/mods`. In
   <img src="https://raw.githubusercontent.com/DTM-Mods/.github/main/assets/patch-notes.jpg" alt="Patch notes" width="100%">
 </p>
 
-### 0.1.0.2
+Full list: [PATCH_NOTES.md](PATCH_NOTES.md).
 
-- The author now shows as **DTM Mods, Fennell** in the mod list.
+### 1.0.0.3
 
-### 0.1.0.1
+- Fixed: on a dedicated server (and for players who are not the host), the players of the farm that sold the building now get the notification listing what was sold, in their own language. Before, only the host saw it.
 
-- New mod icon in the DTM Mods style. Nothing else changed.
+### 1.0.0.2
 
-### 0.1.0.0
+- Description in GIANTS' ModHub layout (category, price, upkeep or hotkeys at the top).
+- New mod icon in the ModHub standard.
 
-- First release on GitHub.
+### 1.0.0.1
+
+- Updated for the current game version: modDesc descVersion 116.
+
+### 1.0.0.0
+
+- Meets the GIANTS ModHub checks (TestRunner): textures, icon and modDesc brought up to date.
+- Errors are no longer hidden: they show in the log.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/DTM-Mods/.github/main/assets/license.jpg" alt="License" width="100%">

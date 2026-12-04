@@ -66,3 +66,39 @@ def loading_hooks_on_sell_and_registers_the_listener():
     order = list(game.ev("order").values())
     check(order == ["payout", "game"] and game.ev("lastMoney().amount") == 500,
           f"PKG-010 the payout runs first, then the game's own onSell: {order}")
+
+
+def _version_headings(text, level):
+    return re.findall(r"^" + "#" * level + r" (\d+(?:\.\d+){3})\s*$", text, re.M)
+
+
+@test
+def docs_follow_the_moddesc_version():
+    version = moddesc().findtext("version").strip()
+    notes = (ROOT / "PATCH_NOTES.md").read_text(encoding="utf-8")
+    check(version in _version_headings(notes, 2), f"PKG-005 PATCH_NOTES.md has a heading for {version}")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    headings = _version_headings(readme, 3)
+    check(headings[:1] == [version], f"PKG-005 the README's patch notes start with {version}: {headings[:3]}")
+    sheet = (ROOT / "modhub" / "README.md").read_text(encoding="utf-8")
+    m = re.search(r"^\| Version \| ((?:`\d+` ?)+)\|", sheet, re.M)
+    boxes = re.findall(r"`(\d+)`", m.group(1)) if m else []
+    check(boxes == version.split("."), f"PKG-005 the ModHub sheet's Version is {version}: {boxes}")
+
+
+@test
+def modhub_sheet_names_the_mods_languages():
+    md = moddesc()
+    have = {
+        "title": sorted(e.tag for e in md.find("title")),
+        "description": sorted(e.tag for e in md.find("description")),
+        "in-game texts": sorted({e.tag for t in md.find("l10n") for e in t}),
+    }
+    sheet = (ROOT / "modhub" / "README.md").read_text(encoding="utf-8")
+    m = re.search(r"Languages in the mod itself \(modDesc\.xml\): (.+?)\. ", sheet)
+    check(m is not None, "PKG-006 the ModHub sheet names the languages the mod itself has")
+    said = {}
+    for part in m.group(1).split(";"):
+        name, _, codes = part.strip().partition(" `")
+        said[name] = sorted(re.findall(r"(\w+)`", "`" + codes if codes else ""))
+    check(said == have, f"PKG-006 the languages the sheet names match modDesc: {said} vs {have}")
